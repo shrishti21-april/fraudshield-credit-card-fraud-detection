@@ -47,7 +47,7 @@ rank["Average precision (PR-AUC)"] = rank["Average precision (PR-AUC)"].map(lamb
 rank["ROC-AUC"] = rank["ROC-AUC"].map(lambda x: f"{x:.4f}")
 for col in ["Precision @ 0.50", "Recall @ 0.50", "F1 @ 0.50"]:
     rank[col] = rank[col].map(lambda x: f"{x:.4f}")
-st.dataframe(rank, use_container_width=True, hide_index=True)
+st.dataframe(rank, width="stretch", hide_index=True)
 
 model_names = list(run.models.keys())
 best = str(run.ranking.iloc[0]["Model"])
@@ -69,7 +69,7 @@ fig_cm = go.Figure(data=go.Heatmap(
     colorscale="Blues", text=cm, texttemplate="%{text}", showscale=True,
 ))
 fig_cm.update_layout(title="Confusion matrix", xaxis_title="Prediction", yaxis_title="Ground truth", height=380)
-st.plotly_chart(fig_cm, use_container_width=True)
+st.plotly_chart(fig_cm, width="stretch")
 
 st.subheader("Score a held-out transaction")
 st.write("Choose a row from the untouched test split. The original labels are hidden until you expand the verification panel.")
