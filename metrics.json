@@ -1,0 +1,45 @@
+{
+  "dataset": "European credit-card fraud dataset, Hugging Face mirror (SHA-256 verified)",
+  "rows": 284807,
+  "fraud_rows": 492,
+  "test_rows": 56962,
+  "test_fraud_rows": 98,
+  "random_state": 42,
+  "split": "80/20 stratified holdout",
+  "models_at_threshold_0.50": {
+    "Logistic regression": {
+      "average_precision": 0.7189705771419241,
+      "roc_auc": 0.9720834996210077,
+      "precision": 0.06097560975609756,
+      "recall": 0.9183673469387755,
+      "f1": 0.11435832274459974,
+      "confusion_matrix": [
+        [
+          55478,
+          1386
+        ],
+        [
+          8,
+          90
+        ]
+      ]
+    },
+    "Random forest": {
+      "average_precision": 0.8493992898244012,
+      "roc_auc": 0.9697732972620674,
+      "precision": 0.8953488372093024,
+      "recall": 0.7857142857142857,
+      "f1": 0.8369565217391305,
+      "confusion_matrix": [
+        [
+          56855,
+          9
+        ],
+        [
+          21,
+          77
+        ]
+      ]
+    }
+  }
+}
