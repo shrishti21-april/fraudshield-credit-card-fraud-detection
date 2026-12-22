@@ -9,7 +9,8 @@ The dataset is highly imbalanced. The project reports average precision (area un
 Use Python 3.10 or newer.
 
 ```bash
-cd FraudShield
+git clone https://github.com/shrishti21-april/fraudshield-credit-card-fraud-detection.git
+cd fraudshield-credit-card-fraud-detection
 python -m venv .venv
 source .venv/bin/activate       # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -24,7 +25,7 @@ To run evaluation without opening the dashboard:
 python train.py
 ```
 
-This prints the measured holdout results and writes them to `metrics.json`. The report is excluded from Git by default.
+This prints the measured holdout results and writes them to `metrics.json`. A measured snapshot is included in this repository.
 
 ## What each file does
 
