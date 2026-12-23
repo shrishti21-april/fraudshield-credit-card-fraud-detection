@@ -1,69 +1,96 @@
-# FraudShield — credit-card fraud detection
+# FraudShield — fraud detection and threshold evaluation
 
-FraudShield is a runnable machine-learning project that compares logistic regression and random forest on the public European credit-card fraud dataset. A Hugging Face dataset mirror provides the CSV; the downloader verifies its SHA-256 before use. The Streamlit dashboard supports model comparison, threshold tuning, confusion-matrix review, and scoring a held-out transaction.
+FraudShield is a Streamlit risk-analysis lab for the public, anonymized European credit-card fraud dataset. It compares four scikit-learn model families, selects alert thresholds using a validation partition, then reports performance on a separate untouched test partition.
 
-The dataset is highly imbalanced. The project reports average precision (area under the precision–recall curve), precision, recall, F1, and ROC-AUC instead of relying on accuracy alone. Training and evaluation use one reproducible 80/20 stratified holdout split. The test rows are not used to fit either model.
+## What is included
 
-## Run it
+- Four model families: class-weighted logistic regression, random forest, Extra Trees, and histogram gradient boosting.
+- A presentation-ready Streamlit dashboard with separate Overview, Model comparison, Score transactions, and Methodology tabs.
+- Stratified, disjoint **60% train / 20% validation / 20% test** split with fixed random seed.
+- Validation-only operating threshold selection: F1, target recall, illustrative false-positive/false-negative costs, or a fixed 0.50 baseline.
+- Rare-event metrics: average precision (PR-AUC), ROC-AUC, precision, recall, F1, F2, Brier score, false alerts, and missed frauds.
+- Confusion matrix and precision–recall / ROC curves on test predictions.
+- Schema-checked CSV scoring with a downloadable prediction file.
+- Feature-signal view for models that expose coefficients or built-in feature importance.
+- Checksum verification of the public CSV before it enters the local cache.
+- Automated unit tests and GitHub Actions CI.
 
-Use Python 3.10 or newer.
+## Run locally
 
-```bash
-git clone https://github.com/shrishti21-april/fraudshield-credit-card-fraud-detection.git
-cd fraudshield-credit-card-fraud-detection
-python -m venv .venv
-source .venv/bin/activate       # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+Use Python 3.10 or newer. The first run downloads the public dataset (about 144 MB) and trains four models; allow some time for it to finish.
+
+**Windows PowerShell**
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The first run downloads the 151 MB CSV from Hugging Face and verifies its SHA-256. Internet access is required for the initial download. The CSV is stored in `~/.cache/fraudshield/` outside the project directory. Streamlit caches the data and trained models for the current app session.
-
-To run evaluation without opening the dashboard:
+**macOS / Linux**
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+streamlit run app.py
+```
+
+Open the local URL printed by Streamlit, usually `http://localhost:8501`.
+
+## Run tests and generate metrics
+
+```bash
+pytest -q
 python train.py
 ```
 
-This prints the measured holdout results and writes them to `metrics.json`. A measured snapshot is included in this repository.
+`train.py` downloads/validates the dataset, fits the models, and writes measured results to `metrics.json`. The file is ignored by Git by default so you don't accidentally commit stale metrics. Use the values from your own run if you add numbers to your CV.
 
-## What each file does
+## How threshold evaluation works
 
-- `app.py` — interactive Streamlit dashboard.
-- `fraudshield.py` — verified dataset download, stratified splitting, model definitions, and evaluation functions.
-- `train.py` — command-line evaluation and JSON metrics export.
-- `requirements.txt` — Python dependencies.
+Training data fits each model. Validation data ranks candidate models and selects an operating threshold. The final test partition is kept separate from both fitting and threshold selection. The UI reports final test metrics after you choose the model and policy.
 
-## Learn it in small steps
+Threshold options use validation labels and probabilities:
 
-1. **Load the data:** the loader downloads the CSV from the Hugging Face mirror and verifies the file hash. `Class` is the label: `1` means fraud and `0` means legitimate.
-2. **Inspect imbalance:** compare the number of fraud cases with all transactions. A model can look accurate by predicting “legitimate” for almost every row.
-3. **Split before training:** `split_data()` creates a stratified holdout set. Stratification preserves the rare-fraud proportion in both partitions.
-4. **Fit baselines:** logistic regression uses feature scaling and class weights. Random forest uses balanced bootstrap weights.
-5. **Evaluate:** average precision summarizes the precision–recall curve. The dashboard also recalculates precision, recall, F1, and the confusion matrix for the selected alert threshold.
-6. **Tune the threshold:** lower thresholds tend to catch more fraud and create more false alerts. The right threshold depends on operational costs and must be selected using validation data in a production workflow.
-7. **Inspect one held-out case:** the dashboard scores a test transaction and reveals its true label only after the prediction, for a simple leakage-aware demo.
+- **Validation F1 optimum:** maximizes F1 on validation predictions.
+- **Target validation recall:** picks the highest threshold that meets the selected validation recall target.
+- **Cost-sensitive validation:** minimizes the supplied relative false-alert and missed-fraud costs on validation data.
+- **Fixed 0.50:** baseline threshold.
 
-## Verified holdout results
+The cost units are user-supplied examples, not estimates of real financial loss. Do not keep changing policies based on the displayed final test results; that would turn the test set into another tuning set.
 
-With random state 42 and a stratified 80/20 split, the test set had 56,962 transactions, including 98 fraud cases. At a fixed 0.50 threshold, the random forest reached **0.849 average precision**, **0.895 precision**, **0.786 recall**, and **0.837 F1**. It flagged 9 legitimate transactions and missed 21 of the 98 fraud cases. The measured output is saved in `metrics.json`.
+## Score new rows from CSV
 
-The class-weighted logistic-regression baseline reached 0.719 average precision and 0.918 recall at the same threshold, but precision was 0.061. This demonstrates why a fraud model must be evaluated using more than one metric.
+Use the app's **Score a CSV of new transactions** section. The CSV must contain the same numeric feature columns as the public training dataset (`Time`, `Amount`, and `V1`–`V28`). The `Class` label is optional and is dropped if present. The uploader rejects missing/extra columns, blanks, and non-numeric values. It adds `fraud_probability` and a threshold-based `decision` column to the downloadable output.
 
-## Dataset notes
+Only use the public demo data in a public showcase. Do not upload real payment card details, personal data, or confidential transaction records to an exposed demo.
 
-The source dataset contains 284,807 transactions made by European cardholders in September 2013, including 492 fraud cases. Most input variables (`V1`–`V28`) are anonymized PCA components; `Time` and `Amount` are also included. The [Hugging Face dataset card](https://huggingface.co/datasets/David-Egea/Creditcard-fraud-detection) identifies its mirror as MIT-licensed and says it was uploaded from the [Kaggle mlg-ulb/creditcardfraud dataset](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud). This historical dataset is for learning and benchmarking, not evidence that a model is ready to screen live payments.
+## Data source and limitations
 
-## Resume-ready entry
+The app downloads the anonymized historical European credit-card dataset from [the Hugging Face dataset mirror](https://huggingface.co/datasets/David-Egea/Creditcard-fraud-detection). It checks the CSV against the SHA-256 digest pinned in `fraudshield.py` before use. The dataset has 284,807 rows and 492 positive fraud labels. `V1`–`V28` are transformed features; their original meanings are not available.
 
-**FraudShield | Credit-Card Fraud Detection** · Python, scikit-learn, Streamlit, pandas, Plotly
+This is an educational benchmark, not a production payment screening system. Its historical sample does not show live performance or establish fairness, causal factors, regulatory readiness, or operational suitability. A real service needs permitted current data, independent validation, calibration review, access controls, monitoring, incident procedures, and human oversight.
 
-- Built an interactive fraud-detection app comparing class-weighted logistic regression and random forest on 284,807 anonymized transactions using a stratified 80/20 holdout split.
-- Achieved 0.849 average precision, 0.895 precision, and 0.786 recall with random forest at a 0.50 threshold; evaluated the minority fraud class using precision–recall metrics and threshold-adjustable confusion matrices.
+## Project structure
 
-## Next improvements
+```text
+FraudShield/
+├── app.py                    # Streamlit dashboard
+├── fraudshield.py            # Data, models, splits, metrics, threshold and CSV validation
+├── train.py                  # Reproducible metrics export
+├── tests/                    # Unit tests
+├── .github/workflows/tests.yml
+├── requirements.txt
+└── README.md
+```
 
-- Add a train/validation/test split so threshold selection does not use the final test set.
-- Add PR-curve plotting and cost-based threshold selection.
-- Add tests and a data/model drift monitoring example.
-- Add a safe, schema-validated upload flow for new transactions.
+## Resume entry
+
+**FraudShield — Fraud Detection & Risk Evaluation** | Python, scikit-learn, Streamlit, pandas, Plotly
+
+- Built a Streamlit fraud-risk lab comparing four classifier families on a checksum-verified public dataset, with stratified train/validation/test partitions and validation-selected alert thresholds.
+- Added PR-AUC/ROC-AUC, precision/recall/F1/F2, cost-sensitive threshold analysis, confusion-matrix and curve visualizations, and schema-validated CSV scoring.
+
+Add exact metric values only after running `python train.py`; name the metric and say they come from the held-out test partition. Do not describe this as deployed or live fraud prevention.
